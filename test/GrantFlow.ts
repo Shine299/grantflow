@@ -20,6 +20,7 @@ describe("GrantFlow", async function () {
       ],
       {
         account: creator.account,
+        value: totalAmount,
       },
     );
 

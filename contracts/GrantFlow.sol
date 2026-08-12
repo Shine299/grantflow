@@ -23,9 +23,10 @@ contract GrantFlow {
     function createGrant(
         address recipient,
         uint256 totalAmount
-    ) external {
+    ) external payable {
         require(recipient != address(0), "Invalid recipient");
         require(totalAmount > 0, "Amount must be greater than zero");
+        require(msg.value == totalAmount, "Incorrect ETH amount");
 
         grants[grantCount] = Grant({
             creator: msg.sender,
@@ -44,3 +45,4 @@ contract GrantFlow {
         grantCount++;
     }
 }
+

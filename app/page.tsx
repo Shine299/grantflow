@@ -1,27 +1,147 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   createWalletClient,
+  createPublicClient,
   custom,
+  http,
   parseEther,
+  formatEther,
 } from "viem";
 import { arbitrumSepolia } from "viem/chains";
 import { GrantFlowABI } from "./lib/GrantFlowABI";
 
 const CONTRACT_ADDRESS =
-  "0xfBd9b9295a48AD390bcD4a803647eD244CdEE2c3" as `0x${string}`;
+  "0xeac49746e66571899fa584ad4a0bd69a6e71ffea" as `0x${string}`;
+  const publicClient = createPublicClient({
+  chain: arbitrumSepolia,
+  transport: http(),
+});
 
 export default function Home() {
-  const [account, setAccount] = useState<string | null>(null);
+
+  const [account, setAccount] = useState<`0x${string}` | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const [recipient, setRecipient] = useState("");
   const [amount, setAmount] = useState("");
 
-  const [txHash, setTxHash] = useState<string | null>(null);
+  const [txHash, setTxHash] = useState<`0x${string}` | null>(null);
   const [isCreating, setIsCreating] = useState(false);
+  const [grant, setGrant] = useState<{
+  id: bigint;
+  creator: string;
+  recipient: string;
+  totalAmount: bigint;
+  releasedAmount: bigint;
+  active: boolean;
+} | null>(null);
+const [isApprovingMilestone, setIsApprovingMilestone] =
+  useState<bigint | null>(null);
 
+const [isLoadingGrant, setIsLoadingGrant] = useState(false);
+const [milestones, setMilestones] = useState<
+  {
+    id: bigint;
+    description: string;
+    amount: bigint;
+    approved: boolean;
+    released: boolean;
+  }[]
+>([]);
+
+const [isLoadingMilestones, setIsLoadingMilestones] = useState(false);
+const [milestoneDescription, setMilestoneDescription] = useState("");
+const [milestoneAmount, setMilestoneAmount] = useState("");
+const [isAddingMilestone, setIsAddingMilestone] = useState(false);
+
+  /**
+   * Escuchar cambios de cuenta en MetaMask.
+   */
+  useEffect(() => {
+    if (!window.ethereum) return;
+
+    const handleAccountsChanged = (accounts: string[]) => {
+      if (accounts.length === 0) {
+        setAccount(null);
+      } else {
+        setAccount(accounts[0] as `0x${string}`);
+      }
+
+      setError(null);
+    };
+
+    window.ethereum.on("accountsChanged", handleAccountsChanged);
+
+    return () => {
+      window.ethereum?.removeListener(
+        "accountsChanged",
+        handleAccountsChanged
+      );
+    };
+  }, []);
+
+  /**
+   * Escuchar cambios de red.
+   */
+  useEffect(() => {
+    if (!window.ethereum) return;
+
+    const handleChainChanged = () => {
+      setError(null);
+    };
+
+    window.ethereum.on("chainChanged", handleChainChanged);
+    
+
+    return () => {
+      window.ethereum?.removeListener(
+        "chainChanged",
+        handleChainChanged
+      );
+    };
+  }, []);
+
+  /**
+   * Cambiar MetaMask a Arbitrum Sepolia.
+   */
+  async function switchToArbitrumSepolia() {
+    if (!window.ethereum) {
+      throw new Error("MetaMask no está instalado.");
+    }
+
+    try {
+      await window.ethereum.request({
+        method: "wallet_switchEthereumChain",
+        params: [
+          {
+            chainId: "0x66eee",
+          },
+        ],
+      });
+    } catch (err: any) {
+      // La red no está agregada en MetaMask.
+      if (err?.code === 4902) {
+        throw new Error(
+          "Arbitrum Sepolia no está agregada en MetaMask. Agrégala primero."
+        );
+      }
+
+      // Usuario rechazó el cambio.
+      if (err?.code === 4001) {
+        throw new Error(
+          "Debes aceptar el cambio a Arbitrum Sepolia en MetaMask."
+        );
+      }
+
+      throw err;
+    }
+  }
+
+  /**
+   * Conectar wallet.
+   */
   async function connectWallet() {
     try {
       setError(null);
@@ -31,20 +151,119 @@ export default function Home() {
         return;
       }
 
+      // Primero aseguramos la red correcta.
+      await switchToArbitrumSepolia();
+
       const walletClient = createWalletClient({
         chain: arbitrumSepolia,
         transport: custom(window.ethereum),
       });
 
+      // Obtener la cuenta actualmente seleccionada.
       const [address] = await walletClient.requestAddresses();
 
       setAccount(address);
     } catch (err) {
       console.error(err);
-      setError("No se pudo conectar la wallet.");
+
+      if (err instanceof Error) {
+        setError(err.message);
+      } else {
+        setError("No se pudo conectar la wallet.");
+      }
     }
   }
 
+  /**
+   * Crear Grant.
+   */
+  async function loadGrant(grantId: bigint) {
+  try {
+    setIsLoadingGrant(true);
+    setError(null);
+
+    const result = await publicClient.readContract({
+      address: CONTRACT_ADDRESS,
+      abi: GrantFlowABI,
+      functionName: "grants",
+      args: [grantId],
+    });
+
+    setGrant({
+  id: grantId,
+  creator: result[0],
+  recipient: result[1],
+  totalAmount: result[2],
+  releasedAmount: result[3],
+  active: result[4],
+});
+await loadMilestones(grantId);
+  } catch (err) {
+    console.error(err);
+
+    if (err instanceof Error) {
+      setError(`No se pudo leer el grant: ${err.message}`);
+    } else {
+      setError("No se pudo leer el grant.");
+    }
+  } finally {
+    setIsLoadingGrant(false);
+  }
+}
+async function loadMilestones(grantId: bigint) {
+  try {
+    setIsLoadingMilestones(true);
+    setError(null);
+
+    const grantData = await publicClient.readContract({
+      address: CONTRACT_ADDRESS,
+      abi: GrantFlowABI,
+      functionName: "grants",
+      args: [grantId],
+    });
+
+    const milestoneCount = grantData[5];
+
+    const loadedMilestones: {
+      id: bigint;
+      description: string;
+      amount: bigint;
+      approved: boolean;
+      released: boolean;
+    }[] = [];
+
+    for (let i = 0n; i < milestoneCount; i++) {
+      const milestone = await publicClient.readContract({
+        address: CONTRACT_ADDRESS,
+        abi: GrantFlowABI,
+        functionName: "getMilestone",
+        args: [grantId, i],
+      });
+
+      loadedMilestones.push({
+        id: i,
+        description: milestone[0],
+        amount: milestone[1],
+        approved: milestone[2],
+        released: milestone[3],
+      });
+    }
+
+    setMilestones(loadedMilestones);
+  } catch (err) {
+    console.error(err);
+
+    if (err instanceof Error) {
+      setError(
+        `No se pudieron cargar los milestones: ${err.message}`
+      );
+    } else {
+      setError("No se pudieron cargar los milestones.");
+    }
+  } finally {
+    setIsLoadingMilestones(false);
+  }
+}
   async function createGrant() {
     try {
       setError(null);
@@ -55,10 +274,25 @@ export default function Home() {
         return;
       }
 
-      if (!account) {
-        setError("Primero conecta tu wallet.");
-        return;
-      }
+      setIsCreating(true);
+
+      // Asegurar Arbitrum Sepolia.
+      await switchToArbitrumSepolia();
+
+      const walletClient = createWalletClient({
+        chain: arbitrumSepolia,
+        transport: custom(window.ethereum),
+      });
+
+      /**
+       * IMPORTANTE:
+       * Obtener la cuenta directamente de MetaMask
+       * justo antes de enviar la transacción.
+       */
+      const [currentAccount] =
+        await walletClient.requestAddresses();
+
+      setAccount(currentAccount);
 
       if (!recipient) {
         setError("Ingresa la dirección del beneficiario.");
@@ -75,24 +309,49 @@ export default function Home() {
         return;
       }
 
-      setIsCreating(true);
+      const parsedAmount = parseEther(amount);
 
-      const walletClient = createWalletClient({
-        chain: arbitrumSepolia,
-        transport: custom(window.ethereum),
-      });
+      /**
+       * Enviar createGrant().
+       *
+       * El contrato recibe ETH mediante msg.value.
+       */
+      const gasPrice = await publicClient.getGasPrice();
 
-      const hash = await walletClient.writeContract({
-        address: CONTRACT_ADDRESS,
-        abi: GrantFlowABI,
-        functionName: "createGrant",
-        args: [
-          recipient as `0x${string}`,
-          parseEther(amount),
-        ],
-        account: account as `0x${string}`,
-        chain: arbitrumSepolia,
-      });
+const hash = await walletClient.writeContract({
+  address: CONTRACT_ADDRESS,
+  abi: GrantFlowABI,
+  functionName: "createGrant",
+  args: [
+    recipient as `0x${string}`,
+    parsedAmount,
+  ],
+  account: currentAccount,
+  chain: arbitrumSepolia,
+  value: parsedAmount,
+  maxFeePerGas: gasPrice * 2n,
+  maxPriorityFeePerGas: gasPrice,
+});
+
+setTxHash(hash);
+
+// Esperar a que la transacción sea confirmada en Arbitrum Sepolia
+await publicClient.waitForTransactionReceipt({
+  hash,
+});
+
+// Obtener el número actual de grants
+const count = await publicClient.readContract({
+  address: CONTRACT_ADDRESS,
+  abi: GrantFlowABI,
+  functionName: "grantCount",
+});
+
+// El último grant creado tiene ID count - 1
+const newGrantId = count - 1n;
+
+// Leer el grant directamente desde el smart contract
+await loadGrant(newGrantId);
 
       setTxHash(hash);
     } catch (err) {
@@ -107,7 +366,168 @@ export default function Home() {
       setIsCreating(false);
     }
   }
+  async function addMilestone() {
+  try {
+    setError(null);
 
+    if (!window.ethereum) {
+      setError("MetaMask no está instalado.");
+      return;
+    }
+
+    if (!grant) {
+      setError("Primero debes crear o cargar un grant.");
+      return;
+    }
+
+    if (!milestoneDescription.trim()) {
+      setError("Ingresa una descripción para el milestone.");
+      return;
+    }
+
+    if (
+      !milestoneAmount ||
+      Number(milestoneAmount) <= 0
+    ) {
+      setError("Ingresa un monto válido para el milestone.");
+      return;
+    }
+
+    const parsedAmount = parseEther(milestoneAmount);
+
+    if (parsedAmount > grant.totalAmount - grant.releasedAmount) {
+      setError(
+        "El monto del milestone supera los fondos disponibles del grant."
+      );
+      return;
+    }
+
+    setIsAddingMilestone(true);
+
+    await switchToArbitrumSepolia();
+
+    const walletClient = createWalletClient({
+      chain: arbitrumSepolia,
+      transport: custom(window.ethereum),
+    });
+
+    const [currentAccount] =
+      await walletClient.requestAddresses();
+
+    setAccount(currentAccount);
+
+    const gasPrice = await publicClient.getGasPrice();
+
+    const hash = await walletClient.writeContract({
+      address: CONTRACT_ADDRESS,
+      abi: GrantFlowABI,
+      functionName: "addMilestone",
+      args: [
+        grant.id,
+        milestoneDescription.trim(),
+        parsedAmount,
+      ],
+      account: currentAccount,
+      chain: arbitrumSepolia,
+      maxFeePerGas: gasPrice * 2n,
+      maxPriorityFeePerGas: gasPrice,
+    });
+
+    setTxHash(hash);
+
+    await publicClient.waitForTransactionReceipt({
+      hash,
+    });
+    await loadMilestones(grant.id);
+
+    setMilestoneDescription("");
+    setMilestoneAmount("");
+
+    await loadGrant(grant.id);
+
+  } catch (err) {
+    console.error(err);
+
+    if (err instanceof Error) {
+      setError(err.message);
+    } else {
+      setError("No se pudo agregar el milestone.");
+    }
+  } finally {
+    setIsAddingMilestone(false);
+  }
+}
+
+async function approveMilestone(
+  grantId: bigint,
+  milestoneId: bigint
+) {
+  try {
+    setError(null);
+    setIsApprovingMilestone(milestoneId);
+
+    if (!window.ethereum) {
+      setError("MetaMask no está instalado.");
+      return;
+    }
+
+    await switchToArbitrumSepolia();
+
+    const walletClient = createWalletClient({
+      chain: arbitrumSepolia,
+      transport: custom(window.ethereum),
+    });
+
+    const [currentAccount] =
+      await walletClient.requestAddresses();
+
+    setAccount(currentAccount);
+
+    if (!grant) {
+      setError("No hay un grant seleccionado.");
+      return;
+    }
+
+    if (
+      currentAccount.toLowerCase() !==
+      grant.creator.toLowerCase()
+    ) {
+      setError(
+        "Solo el creador del grant puede aprobar milestones."
+      );
+      return;
+    }
+    const gasPrice = await publicClient.getGasPrice();
+
+const hash = await walletClient.writeContract({
+  address: CONTRACT_ADDRESS,
+  abi: GrantFlowABI,
+  functionName: "approveMilestone",
+  args: [grantId, milestoneId],
+  account: currentAccount,
+  chain: arbitrumSepolia,
+  maxFeePerGas: gasPrice * 2n,
+  maxPriorityFeePerGas: gasPrice,
+});
+
+
+    await publicClient.waitForTransactionReceipt({
+      hash,
+    });
+
+    await loadGrant(grantId);
+  } catch (err) {
+    console.error(err);
+
+    if (err instanceof Error) {
+      setError(err.message);
+    } else {
+      setError("No se pudo aprobar el milestone.");
+    }
+  } finally {
+    setIsApprovingMilestone(null);
+  }
+}
   return (
     <main className="min-h-screen bg-slate-950 text-white">
       {/* NAVBAR */}
@@ -209,6 +629,62 @@ export default function Home() {
                 </a>
               </div>
             )}
+            {isLoadingGrant && (
+  <div className="mt-6 rounded-lg border border-slate-800 bg-slate-900/70 p-4">
+    <p className="text-sm text-slate-400">
+      Reading grant from Arbitrum Sepolia...
+    </p>
+  </div>
+)}
+
+{grant && (
+  <div className="mt-6 rounded-2xl border border-slate-800 bg-slate-900/70 p-6">
+    <div className="mb-5 flex items-center justify-between">
+      <div>
+        <p className="text-xs font-medium text-slate-500">
+          ON-CHAIN GRANT
+        </p>
+
+        <h3 className="mt-1 text-xl font-bold">
+          Grant #{grant.id.toString()}
+        </h3>
+      </div>
+
+      <span
+        className={`rounded-full px-3 py-1 text-xs font-semibold ${
+          grant.active
+            ? "bg-green-950 text-green-400"
+            : "bg-slate-800 text-slate-400"
+        }`}
+      >
+        {grant.active ? "Active" : "Inactive"}
+      </span>
+    </div>
+
+    <div className="space-y-4 text-sm">
+      <div>
+        <p className="text-slate-500">Creator</p>
+        <p className="mt-1 break-all text-slate-300">
+          {grant.creator}
+        </p>
+      </div>
+
+      <div>
+        <p className="text-slate-500">Recipient</p>
+        <p className="mt-1 break-all text-slate-300">
+          {grant.recipient}
+        </p>
+      </div>
+
+      <div>
+        <p className="text-slate-500">Total Amount</p>
+        <p className="mt-1 text-lg font-semibold text-white">
+          {formatEther(grant.totalAmount)} ETH
+        </p>
+      </div>
+    </div>
+  </div>
+)}
           </div>
 
           {/* CREATE GRANT */}
@@ -284,6 +760,154 @@ export default function Home() {
                 You will be asked to confirm the transaction
                 in MetaMask.
               </p>
+              {grant && (
+  <div className="mt-8 border-t border-slate-800 pt-8">
+    <div className="mb-6">
+      <p className="text-sm font-medium text-slate-500">
+        GRANT #{grant.id.toString()}
+      </p>
+
+      <h3 className="mt-2 text-xl font-bold">
+        Add Milestone
+      </h3>
+
+      <p className="mt-2 text-sm leading-6 text-slate-400">
+        Define how the grant funds will be released.
+      </p>
+    </div>
+
+    <div className="space-y-5">
+      <div>
+        <label className="mb-2 block text-sm font-medium text-slate-300">
+          Description
+        </label>
+
+        <input
+          type="text"
+          value={milestoneDescription}
+          onChange={(e) =>
+            setMilestoneDescription(e.target.value)
+          }
+          placeholder="e.g. MVP completed"
+          className="w-full rounded-lg border border-slate-700 bg-slate-950 px-4 py-3 text-sm outline-none transition focus:border-slate-400"
+        />
+      </div>
+
+      <div>
+        <label className="mb-2 block text-sm font-medium text-slate-300">
+          Milestone Amount
+        </label>
+
+        <div className="relative">
+          <input
+            type="number"
+            min="0"
+            step="0.00001"
+            value={milestoneAmount}
+            onChange={(e) =>
+              setMilestoneAmount(e.target.value)
+            }
+            placeholder="0.00005"
+            className="w-full rounded-lg border border-slate-700 bg-slate-950 px-4 py-3 pr-16 text-sm outline-none transition focus:border-slate-400"
+          />
+
+          <span className="absolute right-4 top-1/2 -translate-y-1/2 text-sm text-slate-500">
+            ETH
+          </span>
+        </div>
+      </div>
+
+      <button
+        onClick={addMilestone}
+        disabled={isAddingMilestone}
+        className="w-full rounded-lg bg-white px-6 py-3 font-semibold text-slate-950 transition hover:bg-slate-200 disabled:cursor-not-allowed disabled:opacity-50"
+      >
+        {isAddingMilestone
+          ? "Waiting for MetaMask..."
+          : "Add Milestone"}
+      </button>
+    </div>
+  </div>
+)}
+{grant && (
+  <div className="mt-8 border-t border-slate-800 pt-8">
+    <div className="mb-6">
+      <p className="text-sm font-medium text-slate-500">
+        MILESTONES
+      </p>
+
+      <h3 className="mt-2 text-xl font-bold">
+        Funding milestones
+      </h3>
+    </div>
+
+    {isLoadingMilestones ? (
+      <p className="text-sm text-slate-400">
+        Loading milestones...
+      </p>
+    ) : milestones.length === 0 ? (
+      <p className="text-sm text-slate-500">
+        No milestones added yet.
+      </p>
+    ) : (
+      <div className="space-y-4">
+        {milestones.map((milestone) => (
+          <div
+            key={milestone.id.toString()}
+            className="rounded-xl border border-slate-800 bg-slate-900 p-5"
+          >
+            <div className="flex items-start justify-between gap-4">
+              <div>
+                <p className="text-xs uppercase tracking-wider text-slate-500">
+                  Milestone #{milestone.id.toString()}
+                </p>
+
+                <h4 className="mt-2 font-semibold">
+                  {milestone.description}
+                </h4>
+              </div>
+
+              <span className="text-sm font-semibold">
+                {formatEther(milestone.amount)} ETH
+              </span>
+            </div>
+
+            <div className="mt-4">
+              {milestone.released ? (
+  <span className="text-sm text-green-400">
+    ✓ Released
+  </span>
+) : milestone.approved ? (
+  <span className="text-sm text-blue-400">
+    ✓ Approved
+  </span>
+) : (
+  <div className="flex items-center justify-between gap-4">
+    <span className="text-sm text-yellow-400">
+      ● Pending approval
+    </span>
+
+    {account?.toLowerCase() === grant?.creator.toLowerCase() && (
+      <button
+        onClick={() => approveMilestone(grant.id, milestone.id)}
+        disabled={isApprovingMilestone === milestone.id}
+        className="rounded-lg bg-white px-4 py-2 text-sm font-semibold text-slate-950 transition hover:bg-slate-200 disabled:cursor-not-allowed disabled:opacity-50"
+      >
+        {isApprovingMilestone === milestone.id
+          ? "Approving..."
+          : "Approve Milestone"}
+      </button>
+    )}
+  </div>
+)}
+            </div>
+          </div>
+        ))}
+      </div>
+    )}
+  </div>
+)}
+
             </div>
           </div>
         </div>
