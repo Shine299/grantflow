@@ -1,18 +1,18 @@
-# GrantFlow
+GrantFlow
 
-> **Confianza programable para el financiamiento de proyectos.**
+Confianza programable para el financiamiento de proyectos.
 
-GrantFlow es una plataforma de financiamiento basada en blockchain que permite a organizaciones, equipos y creadores de proyectos distribuir fondos mediante **hitos programables (milestones)**.
+GrantFlow es un proyecto que desarrollé de manera individual durante la hackathon de Ethereum Lima, con el objetivo de explorar cómo blockchain y los smart contracts pueden utilizarse para hacer que el financiamiento de proyectos sea más transparente, verificable y programable.
 
-En lugar de transferir todo el financiamiento por adelantado, los fondos se mantienen bloqueados en un smart contract y se liberan progresivamente a medida que los hitos son aprobados.
+La problemática que busco abordar es sencilla: en muchos programas de grants, los fondos se entregan de manera anticipada y el seguimiento del avance depende de procesos manuales, intermediarios y mecanismos que pueden ser difíciles de verificar.
 
-Esto permite crear un proceso de financiamiento más **transparente, verificable y programable**.
+💡 La idea
 
----
+GrantFlow utiliza smart contracts para programar cómo se distribuyen los fondos de un proyecto.
 
-## 🚀 ¿Qué es GrantFlow?
+En lugar de entregar todo el financiamiento de una sola vez, los fondos se bloquean en el smart contract y se dividen en milestones. Cada milestone representa una etapa específica del proyecto y tiene asociado un monto determinado.
 
-Los procesos tradicionales de financiamiento de proyectos suelen depender de verificaciones manuales, intermediarios y procesos poco transparentes.
+Cuando un milestone es aprobado, los fondos correspondientes pueden ser liberados directamente al beneficiario.
 
 GrantFlow propone un flujo completamente verificable en blockchain:
 
