@@ -251,27 +251,6 @@ Instala las dependencias:
 npm install
 ```
 
----
-
-## 🔐 Variables de entorno
-
-Si vas a utilizar las funcionalidades de Hardhat que requieren conexión a una red, crea un archivo `.env`.
-
-Ejemplo:
-
-```env
-SEPOLIA_RPC_URL=tu_rpc_de_sepolia
-SEPOLIA_PRIVATE_KEY=tu_private_key
-
-ARBITRUM_SEPOLIA_RPC_URL=tu_rpc_de_arbitrum_sepolia
-ARBITRUM_SEPOLIA_PRIVATE_KEY=tu_private_key
-```
-
-> ⚠️ **Nunca subas claves privadas, API keys ni archivos `.env` a GitHub.**
-
-Asegúrate de que `.env` esté incluido en `.gitignore`.
-
----
 
 ## 💻 Ejecutar la aplicación
 
@@ -287,9 +266,6 @@ Luego abre:
 http://localhost:3000
 ```
 
-Si el puerto `3000` ya está ocupado, Next.js utilizará automáticamente otro puerto disponible, como `3001`.
-
----
 
 ## 🧪 Tests
 
@@ -328,24 +304,6 @@ Las pruebas cubren:
 
 ---
 
-## 🔨 Build de producción
-
-Para comprobar que la aplicación puede compilarse correctamente:
-
-```bash
-npm run build
-```
-
-El proceso debería finalizar con:
-
-```text
-✓ Finished TypeScript
-✓ Collecting page data
-✓ Generating static pages
-✓ Finalizing page optimization
-```
-
----
 
 ## 🔄 Ciclo de vida de un Grant
 
@@ -445,12 +403,6 @@ Algunas funcionalidades previstas para futuras versiones:
 Las contribuciones, ideas y mejoras son bienvenidas.
 
 Puedes hacer fork del repositorio, crear una nueva rama y enviar un Pull Request.
-
-```bash
-git checkout -b feature/nueva-funcionalidad
-git commit -m "feat: agregar nueva funcionalidad"
-git push origin feature/nueva-funcionalidad
-```
 
 ---
 
