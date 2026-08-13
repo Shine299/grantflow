@@ -22,37 +22,37 @@ export const GrantFlowABI = [
     ],
     name: "grants",
     outputs: [
-  {
-    internalType: "address",
-    name: "creator",
-    type: "address",
-  },
-  {
-    internalType: "address",
-    name: "recipient",
-    type: "address",
-  },
-  {
-    internalType: "uint256",
-    name: "totalAmount",
-    type: "uint256",
-  },
-  {
-    internalType: "uint256",
-    name: "releasedAmount",
-    type: "uint256",
-  },
-  {
-    internalType: "bool",
-    name: "active",
-    type: "bool",
-  },
-  {
-    internalType: "uint256",
-    name: "milestoneCount",
-    type: "uint256",
-  },
-],
+      {
+        internalType: "address",
+        name: "creator",
+        type: "address",
+      },
+      {
+        internalType: "address",
+        name: "recipient",
+        type: "address",
+      },
+      {
+        internalType: "uint256",
+        name: "totalAmount",
+        type: "uint256",
+      },
+      {
+        internalType: "uint256",
+        name: "releasedAmount",
+        type: "uint256",
+      },
+      {
+        internalType: "bool",
+        name: "active",
+        type: "bool",
+      },
+      {
+        internalType: "uint256",
+        name: "allocatedAmount",
+        type: "uint256",
+      },
+    ],
     stateMutability: "view",
     type: "function",
   },
@@ -167,6 +167,25 @@ export const GrantFlowABI = [
         internalType: "bool",
         name: "released",
         type: "bool",
+      },
+    ],
+    stateMutability: "view",
+    type: "function",
+  },
+  {
+    inputs: [
+      {
+        internalType: "uint256",
+        name: "grantId",
+        type: "uint256",
+      },
+    ],
+    name: "getMilestoneCount",
+    outputs: [
+      {
+        internalType: "uint256",
+        name: "",
+        type: "uint256",
       },
     ],
     stateMutability: "view",

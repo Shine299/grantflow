@@ -149,7 +149,7 @@ struct Grant {
     uint256 totalAmount;
     uint256 releasedAmount;
     bool active;
-    uint256 milestoneCount;
+    uint256 allocatedAmount;
 }
 ```
 
@@ -175,6 +175,7 @@ struct Milestone {
 | `approveMilestone()` | Aprueba un milestone                 |
 | `releaseMilestone()` | Libera los fondos del milestone      |
 | `getMilestone()`     | Consulta información de un milestone |
+| `getMilestoneCount()`| Devuelve el número de milestones de un grant |
 | `grants()`           | Consulta información de un grant     |
 | `grantCount()`       | Devuelve el número de grants creados |
 
@@ -286,9 +287,9 @@ npx hardhat test
 ### Estado actual
 
 ```text
-14 passing
+15 passing
 3 tests de Solidity
-11 tests de Node.js
+12 tests de Node.js
 ```
 
 Las pruebas cubren:

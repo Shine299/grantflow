@@ -14,10 +14,7 @@ describe("GrantFlow", async function () {
     const totalAmount = 1000000000000000000n;
 
     await grantFlow.write.createGrant(
-      [
-        recipient.account.address,
-        totalAmount,
-      ],
+      [recipient.account.address, totalAmount],
       {
         account: creator.account,
         value: totalAmount,
@@ -26,10 +23,7 @@ describe("GrantFlow", async function () {
 
     const grant = await grantFlow.read.grants([0n]);
 
-    assert.equal(
-      grant[0].toLowerCase(),
-      creator.account.address.toLowerCase(),
-    );
+    assert.equal(grant[0].toLowerCase(), creator.account.address.toLowerCase());
 
     assert.equal(
       grant[1].toLowerCase(),

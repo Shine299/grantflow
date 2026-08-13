@@ -41,7 +41,7 @@ export default defineConfig({
 
     arbitrumSepolia: {
   type: "http",
-  chainType: "generic",
+  chainType: "op",
   url: configVariable("ARBITRUM_SEPOLIA_RPC_URL"),
   accounts: [configVariable("ARBITRUM_SEPOLIA_PRIVATE_KEY")],
 },
